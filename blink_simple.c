@@ -5,39 +5,44 @@
  */
 
 #include "pico/stdlib.h"
+#include "ws2812.pio.h"
 
-#ifndef LED_DELAY_MS
-#define LED_DELAY_MS 250
-#endif
+#define WS2812_LED_PIN 16
 
-#ifndef PICO_DEFAULT_LED_PIN
-#warning blink_simple example requires a board with a regular LED
-#endif
-
-// Initialize the GPIO for the LED
-void pico_led_init(void) {
-#ifdef PICO_DEFAULT_LED_PIN
-    // A device like Pico that uses a GPIO for the LED will define PICO_DEFAULT_LED_PIN
-    // so we can use normal GPIO functionality to turn the led on and off
-    gpio_init(PICO_DEFAULT_LED_PIN);
-    gpio_set_dir(PICO_DEFAULT_LED_PIN, GPIO_OUT);
-#endif
+void put_pixel(uint32_t pixel_grb) {
+    pio_sm_put_blocking(pio0, 0, pixel_grb << 8u);
 }
 
-// Turn the LED on or off
-void pico_set_led(bool led_on) {
-#if defined(PICO_DEFAULT_LED_PIN)
-    // Just set the GPIO on or off
-    gpio_put(PICO_DEFAULT_LED_PIN, led_on);
-#endif
+void put_rgb(uint8_t red, uint8_t green, uint8_t blue) {
+    uint32_t mask = (green << 16) | (red << 8) | (blue << 0);
+    put_pixel(mask);
 }
 
 int main() {
-    pico_led_init();
-    while (true) {
-        pico_set_led(true);
-        sleep_ms(LED_DELAY_MS);
-        pico_set_led(false);
-        sleep_ms(LED_DELAY_MS);
+    // set_sys_clock_48();
+    stdio_init_all();
+
+    PIO pio = pio0;
+    int sm = 0;
+    uint offset = pio_add_program(pio, &ws2812_program);
+    uint8_t cnt = 0;
+
+    // puts("RP2040-Zero WS2812 Test");
+
+    ws2812_program_init(pio, sm, offset, WS2812_LED_PIN, 800000, true);
+
+    while (1) {
+        for (cnt = 0; cnt < 0xff; cnt++) {
+            put_rgb(cnt, 0xff - cnt, 0);
+            sleep_ms(3);
+        }
+        for (cnt = 0; cnt < 0xff; cnt++) {
+            put_rgb(0xff - cnt, 0, cnt);
+            sleep_ms(3);
+        }
+        for (cnt = 0; cnt < 0xff; cnt++) {
+            put_rgb(0, cnt, 0xff - cnt);
+            sleep_ms(3);
+        }
     }
 }
